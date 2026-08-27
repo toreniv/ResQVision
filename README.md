@@ -2,9 +2,11 @@
 
 **GPU-Accelerated Multimodal Situational Awareness Prototype**
 
-ResQVision is an academic engineering prototype combining **Computer Vision, physiological-style telemetry, Scaled Dot-Product Attention, and CUDA GPU acceleration** into a single situational-awareness pipeline.
+ResQVision is an academic engineering prototype that combines **Computer Vision, ResQBand-style physiological telemetry, Scaled Dot-Product Attention, and CUDA GPU acceleration** into one situational-awareness pipeline.
 
-The project demonstrates how information from detected people and wearable-style telemetry can be fused, processed with attention, and accelerated on a GPU.
+The main idea is simple:
+
+> **Detect people visually, combine visual and physiological features, compare entities using Attention, and accelerate the heavy matrix operations on the GPU.**
 
 ---
 
@@ -16,32 +18,39 @@ Camera / UAV
      v
 Person Detection
      |
-     +--------------------+
-                          |
-ResQBand-style Telemetry |
-HR / SpO2 / Motion       |
-     |                    |
-     +---------+----------+
-               |
-               v
-        Multimodal Fusion
-               |
-               v
-    Scaled Dot-Product Attention
-               |
-               v
-        Priority Ranking
-               |
-               v
+     +------------------------+
+                              |
+ResQBand-style Telemetry      |
+HR / SpO2 / Motion / Temp     |
+     |                        |
+     +-----------+------------+
+                 |
+                 v
+          Multimodal Fusion
+                 |
+                 v
+        Linear Projection
+            8 -> 64
+                 |
+                 v
+          Q, K and V
+                 |
+                 v
+   Scaled Dot-Product Attention
+                 |
+                 v
+          Priority Ranking
+                 |
+                 v
        ResQVision Dashboard
 ```
 
 The project focuses on two engineering goals:
 
 1. Building an end-to-end multimodal prototype.
-2. Studying how CUDA and GPU memory optimization can accelerate the Attention computation.
+2. Studying how CUDA and GPU memory optimization can accelerate Attention computation.
 
-> **Important:** The medical-style values and priority scores used in this prototype are for academic demonstration only and are not clinically validated diagnostic thresholds.
+> **Important:** The medical-style values and priority scores in this prototype are for academic demonstration only and are not clinically validated diagnostic thresholds.
 
 ---
 
@@ -49,32 +58,28 @@ The project focuses on two engineering goals:
 
 ## Input Scene
 
-The system receives a battlefield-style scene containing multiple visible people at different positions and scales.
+The system receives an image containing multiple visible people at different positions and scales.
 
 <p align="center">
-  <img src="input_scene.png" width="90%" alt="Input scene before ResQVision processing">
+  <img src="https://raw.githubusercontent.com/toreniv/ResQVision/main/input_scene.png" width="90%" alt="Input scene before ResQVision processing">
 </p>
-
----
 
 ## Detection and Fusion Result
 
-After processing, each detected entity receives an ID and visual bounding box.
-
-The prototype then combines the visual information with simulated ResQBand-style telemetry and displays contextual status information.
+After processing, each detected entity receives an ID and a visual bounding box. The prototype then combines the visual information with ResQBand-style telemetry and displays contextual status information.
 
 <p align="center">
-  <img src="detection_result.png" width="90%" alt="ResQVision detection result">
+  <img src="https://raw.githubusercontent.com/toreniv/ResQVision/main/detection_result.png" width="90%" alt="ResQVision detection result">
 </p>
 
 In this example:
 
-- Green bounding boxes represent entities currently marked as **OK**
-- Red bounding boxes represent entities receiving a **WOUNDED** status in the prototype
+- Green bounding boxes represent entities currently marked as **OK**.
+- Red bounding boxes represent entities marked as **WOUNDED** by the prototype logic.
 - Each detected person receives a unique entity ID such as `S-01`, `S-02`, etc.
-- Detection confidence is displayed directly on the scene
+- Detection confidence is displayed directly on the scene.
 
-The status shown here is part of the academic fusion and ranking demonstration and is not a medical diagnosis.
+The displayed status is part of the academic fusion and ranking demonstration and is not a medical diagnosis.
 
 ---
 
@@ -83,46 +88,33 @@ The status shown here is part of the academic fusion and ranking demonstration a
 The complete pipeline is integrated into an interactive dashboard.
 
 <p align="center">
-  <img src="resqvision_dashboard.png" width="100%" alt="ResQVision live dashboard">
+  <img src="https://raw.githubusercontent.com/toreniv/ResQVision/main/resqvision_dashboard.png" width="100%" alt="ResQVision live dashboard">
 </p>
 
-The dashboard combines several parts of the system in one interface:
+The dashboard combines:
 
 - Image and camera input
 - YOLO person detection
 - Detection confidence
 - Entity identification
 - ResQBand-style telemetry
-- HR and SpO₂ data
+- HR and SpO2 data
 - Priority / risk visualization
 - Confirmed and candidate detections
 - Detection model selection
 - Scene-adaptive detection
 - Multimodal fusion status
-- Recommended-action visualization
-
-The example dashboard detects **8 confirmed entities** in the uploaded scene.
 
 ---
 
 # Multimodal Feature Representation
 
-For every detected person, the prototype creates a simplified feature vector containing physiological and visual information.
+For each detected person, the prototype creates a feature vector from physiological and visual information.
 
-A representative input vector is:
+A simplified representation is:
 
 $$
-x_i =
-[
-HR,
-SpO_2,
-Motion,
-Temperature,
-Confidence,
-Area,
-X,
-Y
-]
+x_i = [HR,\ SpO_2,\ Motion,\ Temperature,\ Confidence,\ Area,\ X,\ Y]
 $$
 
 For all detected entities:
@@ -137,16 +129,14 @@ x_N
 \end{bmatrix}
 $$
 
-These features allow the system to combine information from two different sources:
-
-### ResQBand-style telemetry
+### Physiological features
 
 - Heart rate
-- SpO₂
+- SpO2
 - Motion
 - Temperature
 
-### Computer Vision
+### Computer Vision features
 
 - Detection confidence
 - Bounding-box area
@@ -157,21 +147,15 @@ These features allow the system to combine information from two different source
 
 # Linear Projection
 
-The original entity representation contains only a small number of features.
-
-Before Attention, the features can be transformed into a higher-dimensional representation using a **Linear Projection**.
+Each entity initially contains **8 input features**. Instead of simply duplicating those values, the project applies a **Linear Projection** that transforms the 8-dimensional input into a 64-dimensional representation.
 
 Conceptually:
 
 $$
-X_{8}
-\rightarrow
-X_{64}
+X_8 \rightarrow X_{64}
 $$
 
-This converts each entity from an 8-feature representation into a richer 64-dimensional embedding.
-
-From this representation, the system creates:
+From this representation, the system creates the Query, Key, and Value matrices:
 
 $$
 Q = XW_Q
@@ -187,9 +171,9 @@ $$
 
 where:
 
-- **Q - Query** represents what each entity is comparing against
-- **K - Key** represents the information used for similarity comparison
-- **V - Value** contains the information that will eventually be weighted and combined
+- **Q - Query** represents what each entity is comparing against.
+- **K - Key** provides the representation used for similarity comparison.
+- **V - Value** contains the information that is eventually weighted and combined.
 
 ---
 
@@ -198,12 +182,7 @@ where:
 The main GPU computation implements:
 
 $$
-\mathrm{Attention}(Q,K,V)
-=
-\mathrm{softmax}
-\left(
-\frac{QK^T}{\sqrt{d}}
-\right)V
+\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\left(\frac{QK^T}{\sqrt{d}}\right)V
 $$
 
 The calculation is divided into four major stages.
@@ -216,43 +195,29 @@ $$
 
 The Query vectors are compared with the Key vectors to calculate relationships between entities.
 
----
-
 ## 2. Scaling
 
 $$
-S_{scaled}
-=
-\frac{S}{\sqrt{d}}
+S_{scaled}=\frac{S}{\sqrt{d}}
 $$
 
-Scaling prevents the dot-product values from becoming excessively large as the vector dimension increases.
-
----
+Scaling prevents dot-product values from growing excessively as the vector dimension increases.
 
 ## 3. Stable Softmax
 
 For each row:
 
 $$
-m_i = \max_j S_{ij}
+m_i=\max_j S_{ij}
 $$
 
 and:
 
 $$
-P_{ij}
-=
-\frac{
-e^{S_{ij}-m_i}
-}{
-\sum_k e^{S_{ik}-m_i}
-}
+P_{ij}=\frac{e^{S_{ij}-m_i}}{\sum_k e^{S_{ik}-m_i}}
 $$
 
 Softmax converts the scores into normalized attention weights.
-
----
 
 ## 4. Attention Output
 
@@ -270,47 +235,37 @@ The project compares three implementations.
 
 ## CPU Naive
 
-A sequential CPU reference implementation.
+A sequential CPU reference implementation used for:
 
-Its main roles are:
-
-- Providing a correctness reference
-- Measuring CPU runtime
-- Calculating GPU speedup
-
----
+- Correctness validation
+- Baseline runtime measurement
+- GPU speedup calculation
 
 ## CUDA Basic
 
-The first GPU implementation performs the Attention stages using CUDA kernels.
-
-The main operations include:
+The first GPU version uses CUDA kernels for the major Attention stages:
 
 - $QK^T$
 - Scaling
 - Softmax
 - $PV$
 
-For matrix multiplication, CUDA threads calculate output matrix elements in parallel.
-
-Conceptually:
+For the matrix-multiplication stages, CUDA threads compute output matrix elements in parallel.
 
 ```text
 Output Matrix
        |
-       +--> Thread 0 computes element 0
-       +--> Thread 1 computes element 1
-       +--> Thread 2 computes element 2
+       +--> Thread 0 computes an output element
+       +--> Thread 1 computes another element
+       +--> Thread 2 computes another element
        +--> ...
 ```
-
----
 
 ## CUDA Tiled
 
 The optimized implementation uses **Shared Memory Tiling**.
 
-Instead of repeatedly reading the same values from relatively slow Global Memory:
+Without tiling, many threads repeatedly read matrix values from Global Memory:
 
 ```text
 Global Memory
@@ -322,7 +277,7 @@ Repeated Reads
 CUDA Threads
 ```
 
-the optimized version loads reusable matrix tiles into Shared Memory:
+With tiling, reusable matrix sections are first loaded into Shared Memory:
 
 ```text
 Global Memory
@@ -336,67 +291,62 @@ Shared Memory Tile
      +--> Thread
 ```
 
-The main configuration is:
+Main configuration:
 
 ```text
 TILE = 16
-
 16 x 16 = 256 threads per block
 ```
 
-This reduces repeated Global Memory accesses and improves data reuse.
+This reduces repeated Global Memory access and improves data reuse.
 
-The asymptotic computational complexity remains:
+The asymptotic complexity remains:
 
 $$
 O(N^2d)
 $$
 
-but the implementation uses the GPU memory hierarchy more efficiently.
+but the GPU hardware is used more efficiently.
 
 ---
 
 # Engineering Evidence
 
-The dashboard includes a dedicated engineering view explaining the CUDA implementation and data movement.
+The dashboard contains a dedicated engineering view that explains the CUDA implementation and memory flow.
 
 <p align="center">
-  <img src="engineering_evidence.png" width="100%" alt="ResQVision CUDA engineering evidence">
+  <img src="https://raw.githubusercontent.com/toreniv/ResQVision/main/engineering_evidence.png" width="100%" alt="ResQVision CUDA engineering evidence">
 </p>
 
-This view presents:
+The view includes:
 
-- The complete Scaled Dot-Product Attention equation
-- Score matrix calculation
+- Scaled Dot-Product Attention equation
+- Score matrix computation
 - Scaling
 - Stable Softmax
 - Attention output
 - Operational system flow
-- Engineering execution flow
-- Grid, Block and Thread mapping
-- 2D CUDA thread organization
+- CUDA Grid, Block and Thread mapping
 - Host-to-Device memory movement
 - Global Memory
 - Shared Memory
 - Registers
 - Device-to-Host result flow
 
-The implementation uses a 2D CUDA mapping where threads identify the output element they are responsible for using their block and thread indices.
-
-Conceptually:
+A typical 2D CUDA thread mapping is:
 
 ```cpp
 row = blockIdx.y * blockDim.y + threadIdx.y;
 col = blockIdx.x * blockDim.x + threadIdx.x;
 ```
 
-Each thread can therefore work on a different output element while executing the same CUDA kernel.
+This allows different threads to calculate different output elements while executing the same CUDA kernel.
 
 ---
 
 # CUDA Memory Hierarchy
 
-A major part of the optimization is understanding where data is stored.
+A major part of the optimization is deciding where data is stored and reused.
 
 ```text
 Host RAM
@@ -412,18 +362,18 @@ Shared Memory
 Registers
    |
    v
-CUDA computation
+CUDA Computation
 ```
 
 ### Global Memory
 
-- Large
+- Large device memory
 - Accessible across the GPU
 - Relatively high latency
 
 ### Shared Memory
 
-- Much faster
+- Much faster than Global Memory
 - Shared by threads inside the same block
 - Used by the tiled implementation for data reuse
 
@@ -433,43 +383,33 @@ CUDA computation
 - Very fast
 - Used for temporary computation values
 
-The optimization focuses on reducing expensive Global Memory accesses by reusing data from Shared Memory.
+The tiled implementation focuses on reducing expensive Global Memory traffic by reusing data from Shared Memory.
 
 ---
 
 # CUDA Performance
 
-The project contains an integrated benchmark dashboard for comparing the implementations.
+The project contains an integrated benchmark comparing the CPU and GPU implementations.
 
 <p align="center">
-  <img src="cuda_performance.png" width="100%" alt="ResQVision CUDA performance dashboard">
+  <img src="https://raw.githubusercontent.com/toreniv/ResQVision/main/cuda_performance.png" width="100%" alt="ResQVision CUDA performance dashboard">
 </p>
 
-The benchmark shown above was executed on an **NVIDIA Tesla T4**.
+The captured benchmark was executed on an **NVIDIA Tesla T4**.
 
 ## Benchmark Configuration
 
-The tested entity counts are:
-
 $$
-N \in \{128,256,512,768,1024\}
+N \in \{128,256,512,768,1024\}, \qquad d=64
 $$
 
-with:
-
-$$
-d = 64
-$$
-
-The dashboard compares:
+Compared implementations:
 
 - CPU Naive
 - CUDA Basic
 - CUDA Tiled
 
----
-
-## Example Benchmark Results
+## Example Results
 
 | N | CPU | CUDA Basic | CUDA Tiled | Tiled Speedup |
 |---:|---:|---:|---:|---:|
@@ -479,33 +419,22 @@ The dashboard compares:
 | 768 | 79.85 ms | 2.26 ms | 0.61 ms | 130.65x |
 | 1024 | 142.56 ms | 3.99 ms | 1.07 ms | 133.50x |
 
-The benchmark screenshot reports:
+The benchmark also reports:
 
 ```text
 GPU: Tesla T4
 
-CUDA Basic:
-67.26 GFLOPS
+CUDA Basic: 67.26 GFLOPS
+CUDA Tiled: 251.38 GFLOPS
 
-CUDA Tiled:
-251.38 GFLOPS
+Basic Correctness: PASS
+Tiled Correctness: PASS
 
-Basic Correctness:
-PASS
-
-Tiled Correctness:
-PASS
-
-RMSE Basic:
-1.39e-8
-
-RMSE Tiled:
-1.39e-8
+RMSE Basic: 1.39e-8
+RMSE Tiled: 1.39e-8
 ```
 
-The results demonstrate that GPU acceleration becomes increasingly beneficial as the input size grows.
-
-The tiled implementation achieves the best performance because it reduces repeated memory access and increases data reuse.
+The results show that GPU acceleration becomes more beneficial as the workload grows, while Shared Memory Tiling provides a further performance improvement by increasing data reuse.
 
 ---
 
@@ -514,16 +443,13 @@ The tiled implementation achieves the best performance because it reduces repeat
 GPU speedup is calculated as:
 
 $$
-\mathrm{Speedup}
-=
-\frac{T_{CPU}}{T_{GPU}}
+\mathrm{Speedup}=\frac{T_{CPU}}{T_{GPU}}
 $$
 
-For the largest benchmark in the captured test:
+For the largest captured benchmark:
 
 $$
-\mathrm{Speedup}_{N=1024}
-\approx 133.5\times
+\mathrm{Speedup}_{N=1024}\approx133.5\times
 $$
 
 for the CUDA Tiled implementation compared with the CPU reference.
@@ -532,74 +458,45 @@ for the CUDA Tiled implementation compared with the CPU reference.
 
 # Correctness Validation
 
-Performance alone is not sufficient.
-
-The GPU implementation is also compared numerically against the CPU reference.
+Performance is measured together with numerical correctness.
 
 ## Maximum Absolute Error
 
 $$
-E_{max}
-=
-\max_i
-\left|
-y_i^{CPU}
--
-y_i^{GPU}
-\right|
+E_{max}=\max_i\left|y_i^{CPU}-y_i^{GPU}\right|
 $$
 
 ## Root Mean Square Error
 
 $$
-RMSE
-=
-\sqrt{
-\frac{1}{M}
-\sum_i
-\left(
-y_i^{CPU}
--
-y_i^{GPU}
-\right)^2
-}
+RMSE=\sqrt{\frac{1}{M}\sum_i\left(y_i^{CPU}-y_i^{GPU}\right)^2}
 $$
 
-The captured benchmark reports correctness **PASS** for both CUDA implementations with RMSE values on the order of:
+Both GPU implementations pass the correctness comparison against the CPU reference in the captured benchmark.
 
-$$
-10^{-8}
-$$
-
-Small differences are expected because floating-point operations may execute in different orders on CPU and GPU.
+Small floating-point differences are expected because CPU and GPU operations may execute in different orders.
 
 ---
 
 # Why GPU?
 
-Attention is dominated by matrix operations.
-
-For example:
+Attention is dominated by matrix operations such as:
 
 $$
 QK^T
 $$
 
-contains many independent multiply-accumulate operations.
+These contain many similar multiply-accumulate operations that can be distributed across many CUDA threads.
 
-A CPU contains a relatively small number of powerful execution cores optimized for low-latency sequential work.
+A CPU is optimized primarily for low-latency execution of a smaller number of complex instruction streams. A GPU is optimized for high-throughput execution of a very large number of parallel threads.
 
-A GPU contains many execution units designed for high-throughput parallel workloads.
-
-ResQVision therefore maps independent matrix calculations across many CUDA threads.
-
-This makes Attention a natural workload for GPU acceleration.
+That makes Attention and matrix multiplication natural workloads for GPU acceleration.
 
 ---
 
 # CUDA Execution Model
 
-The project uses the CUDA hierarchy:
+The implementation follows the CUDA hierarchy:
 
 ```text
 Grid
@@ -617,15 +514,11 @@ Grid
            +-- Threads
 ```
 
-A **Thread** is the basic CUDA execution unit from the programmer's perspective.
-
-Threads are grouped into **Blocks**.
-
-Blocks form a **Grid**.
-
-At the hardware scheduling level, threads are executed in groups of **32**, called **Warps**.
-
-Threads inside the same block can cooperate using Shared Memory.
+- A **Thread** is the basic CUDA execution unit from the programmer's perspective.
+- Threads are grouped into **Blocks**.
+- Blocks form a **Grid**.
+- At the hardware scheduling level, threads execute in groups of **32**, called **Warps**.
+- Threads inside the same block can cooperate using Shared Memory.
 
 ---
 
@@ -643,7 +536,7 @@ Image / Camera
 Person Bounding Boxes
       |
       v
-Entity Information
+Visual Features
       |
       v
 Multimodal Fusion
@@ -653,8 +546,9 @@ The dashboard supports:
 
 - Image upload
 - Camera input
-- Multiple YOLO inference options
+- Person detection
 - Detection-confidence thresholds
+- Multiple YOLO model options
 - Scene-adaptive detection
 - Confirmed and candidate entities
 
@@ -662,9 +556,7 @@ The dashboard supports:
 
 # Scene-Adaptive Detection
 
-The prototype can adapt its detection strategy according to the scene.
-
-For closer or simpler scenes:
+For closer or simpler scenes, the system can operate on the full frame:
 
 ```text
 Full Frame
@@ -673,7 +565,7 @@ Full Frame
 YOLO Detection
 ```
 
-For scenes containing smaller or distant entities, the system can use overlapping image regions to improve recall.
+For scenes containing smaller or more distant people, the pipeline can use overlapping image tiles to improve recall:
 
 ```text
 Full Frame
@@ -691,37 +583,25 @@ YOLO Detection
 Duplicate Removal
 ```
 
-Duplicate detections can be compared using metrics such as Intersection over Union and Intersection over Minimum.
+Duplicate detections can be compared using overlap metrics such as Intersection over Union and Intersection over Minimum:
 
 $$
-IoM
-=
-\frac{
-Area(A \cap B)
-}{
-\min(Area(A),Area(B))
-}
+IoM=\frac{Area(A\cap B)}{\min(Area(A),Area(B))}
 $$
 
 ---
 
 # Priority Ranking
 
-The prototype combines physiological-style information with contextual information from the Attention mechanism.
+The prototype combines physiological-style risk with contextual Attention information.
 
 Conceptually:
 
 $$
-Risk_i
-=
-0.75R_{phys,i}
-+
-0.25R_{attn,i}
+Risk_i=0.75R_{phys,i}+0.25R_{attn,i}
 $$
 
-This ranking exists to demonstrate multimodal processing and system architecture.
-
-It is not intended to represent a clinically validated triage algorithm.
+This ranking exists to demonstrate multimodal processing and GPU-accelerated system architecture. It is not intended to represent a clinically validated triage algorithm.
 
 ---
 
@@ -729,16 +609,15 @@ It is not intended to represent a clinically validated triage algorithm.
 
 ```text
 ResQVision/
-│
-├── README.md
-├── resqvision_merged.py
-├── ResQVision_Wounded_Detection.ipynb
-│
-├── input_scene.png
-├── detection_result.png
-├── resqvision_dashboard.png
-├── cuda_performance.png
-└── engineering_evidence.png
+|
+|-- README.md
+|-- resqvision_merged.py
+|-- ResQVision_Wounded_Detection.ipynb
+|-- input_scene.png
+|-- detection_result.png
+|-- resqvision_dashboard.png
+|-- cuda_performance.png
+`-- engineering_evidence.png
 ```
 
 ---
@@ -747,20 +626,17 @@ ResQVision/
 
 ## `resqvision_merged.py`
 
-Contains the main integrated implementation, including:
+Contains the integrated implementation, including:
 
-- CUDA code
-- CPU reference
+- CUDA source code
+- CPU reference implementation
 - CUDA Basic implementation
-- CUDA Tiled implementation
+- CUDA Shared-Memory Tiled implementation
 - CUDA benchmark
 - Computer Vision backend
 - Multimodal fusion
 - Priority ranking
-- Dashboard backend
-- Dashboard UI
-
----
+- Dashboard backend and UI
 
 ## `ResQVision_Wounded_Detection.ipynb`
 
@@ -771,19 +647,19 @@ Notebook used for:
 - Benchmark execution
 - Performance analysis
 - Correctness analysis
-- Development and demonstration
+- Demonstration
 
 ---
 
 # Running in Google Colab
 
-1. Open `ResQVision_Wounded_Detection.ipynb`
-2. Select a GPU runtime
-3. Prefer an NVIDIA T4 or another CUDA-compatible GPU
-4. Upload the required project files
-5. Run the notebook cells
-6. Execute the CUDA benchmark
-7. Start the ResQVision dashboard
+1. Open `ResQVision_Wounded_Detection.ipynb`.
+2. Select a GPU runtime.
+3. Prefer an NVIDIA T4 or another CUDA-compatible GPU.
+4. Upload the required project files.
+5. Run the notebook cells.
+6. Execute the CUDA benchmark.
+7. Start the ResQVision dashboard.
 
 ---
 
@@ -793,20 +669,15 @@ Notebook used for:
 python resqvision_merged.py
 ```
 
-When a CUDA-capable NVIDIA GPU is available:
+With a CUDA-capable NVIDIA GPU:
 
 ```text
-YOLO Inference     -> GPU
-Attention          -> GPU
-CUDA Benchmark     -> GPU
+YOLO Inference   -> GPU
+Attention        -> GPU
+CUDA Benchmark   -> GPU
 ```
 
-Without CUDA:
-
-```text
-YOLO / Dashboard   -> CPU where supported
-CUDA Benchmark     -> unavailable
-```
+Without CUDA, supported parts of the dashboard and detection pipeline can run on CPU, while the CUDA benchmark is unavailable.
 
 ---
 
@@ -828,33 +699,15 @@ CUDA Benchmark     -> unavailable
 
 ---
 
-# Project Scope
-
-ResQVision demonstrates the integration of:
-
-```text
-Computer Vision
-       +
-ResQBand-style Telemetry
-       +
-Multimodal Attention
-       +
-CUDA GPU Acceleration
-       =
-ResQVision
-```
-
-The project was developed as an academic GPU acceleration and system-integration prototype.
-
-Future engineering directions include:
+# Future Directions
 
 - Real ResQBand gateway integration
-- Reliable wearable-to-person association
+- Verified wearable-to-person identity association
 - GNSS / UWB entity association
 - Kernel Fusion
 - Warp-level Softmax optimization
 - Tensor Core / WMMA acceleration
-- NVIDIA Jetson deployment
+- NVIDIA Jetson-class edge deployment
 
 ---
 
